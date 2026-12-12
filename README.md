@@ -119,7 +119,7 @@ fpk-src/                      可重打的包源（fnpack build --nosign）
   app/www/hdmi-cast.js        注入到影视页面的前端补丁
 ```
 
-仓库里只保留一套真源；2.0.0 时代的旧 `server/`、`www/` 副本已移出（见 `../_archive/fnvideo-hdmi-legacy-2.0.0/`），避免出现两份同名代码。
+仓库里只保留一套真源；2.0.0 时代的旧 `server/`、`www/` 副本已移出仓库，避免出现两份同名代码。
 
 ## 版本要点
 
@@ -136,3 +136,7 @@ fpk-src/                      可重打的包源（fnpack build --nosign）
 | 2.0.2 | 从「整站副本」改为「注入 1 行 script」 |
 
 完整 changelog 见 `fpk-src/manifest`。
+
+## 许可
+
+MIT License，见 [LICENSE](LICENSE)。版权归 hapsunnie。
