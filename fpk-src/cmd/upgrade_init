@@ -1,0 +1,32 @@
+#!/bin/bash
+# 升级前：回滚旧注入，保证升级后只留 1 行（内联，不依赖 TRIM_APPDEST 拼接）
+LOG="${TRIM_TEMP_LOGFILE:-/tmp/fnvideo-hdmi-upgrade.log}"
+TARGET="${FNTV_INJECT_TARGET:-/usr/local/apps/@appcenter/trim.media/static/index.html}"
+APPDEST="${TRIM_APPDEST}"
+[ -z "$APPDEST" ] && APPDEST="/vol1/@appcenter/FNvideo-HDMI"
+rm -rf "${APPDEST}/server/__pycache__" 2>/dev/null
+
+python3 - "$TARGET" >>"$LOG" 2>&1 <<'PY'
+import os, re, sys
+target = sys.argv[1]
+mark = '/*fnvideo-hdmi*/'
+if not os.path.isfile(target):
+    print('回滚跳过：目标不存在 %s' % target); sys.exit(0)
+with open(target, 'r', encoding='utf-8', errors='replace') as f:
+    html = f.read()
+if mark not in html:
+    print('回滚跳过：未找到注入标记'); sys.exit(0)
+new = re.sub(r'<script>' + re.escape(mark) + r'.*?</script>', '', html, flags=re.S)
+tmp = target + '.fntv.tmp'
+with open(tmp, 'w', encoding='utf-8') as f:
+    f.write(new)
+try:
+    st = os.stat(target)
+    os.chown(tmp, st.st_uid, st.st_gid); os.chmod(tmp, st.st_mode & 0o7777)
+except Exception:
+    pass
+os.replace(tmp, target)
+print('已回滚注入 %s（%d -> %d 字节）' % (target, len(html), len(new)))
+PY
+
+exit 0

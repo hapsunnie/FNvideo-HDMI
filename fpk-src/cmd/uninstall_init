@@ -1,0 +1,47 @@
+#!/bin/bash
+# 卸载前：停服务、回滚注入、把 fbcon 交还系统
+# 回滚逻辑内联在本脚本：不依赖 ${TRIM_APPDEST} 下的文件
+#（appcenter 卸载阶段该变量可能为空，靠它拼 inject.sh 路径会静默失败）
+LOG="${TRIM_TEMP_LOGFILE:-/tmp/fnvideo-hdmi-uninstall.log}"
+note() { echo "[$(date '+%H:%M:%S')] $1" >> "$LOG"; }
+TARGET="${FNTV_INJECT_TARGET:-/usr/local/apps/@appcenter/trim.media/static/index.html}"
+
+APPDEST="${TRIM_APPDEST}"
+[ -z "$APPDEST" ] && APPDEST="/vol1/@appcenter/FNvideo-HDMI"
+note "TRIM_APPDEST='${TRIM_APPDEST}' 采用 '${APPDEST}'"
+
+if [ -f "${APPDEST}/cmd/main" ]; then
+  bash "${APPDEST}/cmd/main" stop >>"$LOG" 2>&1
+fi
+pkill -x mppvid 2>/dev/null
+pkill -f "alsa_play.py" 2>/dev/null
+
+python3 - "$TARGET" >>"$LOG" 2>&1 <<'PY'
+import os, re, sys
+target = sys.argv[1]
+mark = '/*fnvideo-hdmi*/'
+if not os.path.isfile(target):
+    print('回滚跳过：目标不存在 %s' % target); sys.exit(0)
+with open(target, 'r', encoding='utf-8', errors='replace') as f:
+    html = f.read()
+if mark not in html:
+    print('回滚跳过：未找到注入标记'); sys.exit(0)
+new = re.sub(r'<script>' + re.escape(mark) + r'.*?</script>', '', html, flags=re.S)
+tmp = target + '.fntv.tmp'
+with open(tmp, 'w', encoding='utf-8') as f:
+    f.write(new)
+try:
+    st = os.stat(target)
+    os.chown(tmp, st.st_uid, st.st_gid); os.chmod(tmp, st.st_mode & 0o7777)
+except Exception:
+    pass
+os.replace(tmp, target)
+print('已回滚注入 %s（%d -> %d 字节）' % (target, len(html), len(new)))
+PY
+
+for d in /sys/class/vtconsole/vtcon*; do
+  if grep -qi "frame buffer" "$d/name" 2>/dev/null; then
+    [ -w "$d/bind" ] && echo 1 > "$d/bind" 2>/dev/null
+  fi
+done
+exit 0

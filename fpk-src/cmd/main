@@ -1,0 +1,89 @@
+#!/bin/bash
+# FNvideo-HDMI 生命周期：启动 / 停止 / 状态
+# 运行用户 root（config/privilege 指定）：DRM 主设备、rkmpp、vtconsole 都只有 root 可访问
+
+PID_FILE="${TRIM_PKGVAR}/app.pid"
+LOG_FILE="${TRIM_PKGVAR}/info.log"
+DAEMON="${TRIM_APPDEST}/server/hdmi-daemon.py"
+WWW_DIR="${TRIM_APPDEST}/www"
+PORT="${TRIM_SERVICE_PORT:-8787}"
+
+log_msg() {
+  echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${LOG_FILE}"
+}
+
+check_process() {
+  kill -0 "$1" 2>/dev/null
+}
+
+status() {
+  if [ -f "${PID_FILE}" ]; then
+    pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+    if [ -n "${pid}" ] && check_process "${pid}"; then
+      return 0
+    fi
+    rm -f "${PID_FILE}"
+  fi
+  return 1
+}
+
+start_process() {
+  if status; then
+    log_msg "Already running, pid=$(cat ${PID_FILE})"
+    return 0
+  fi
+  mkdir -p "${TRIM_PKGVAR}"
+  if [ ! -f "${DAEMON}" ]; then
+    echo "服务端脚本缺失：${DAEMON}" > "${TRIM_TEMP_LOGFILE}"
+    return 1
+  fi
+  if [ ! -d "${WWW_DIR}" ]; then
+    echo "前端目录缺失：${WWW_DIR}" > "${TRIM_TEMP_LOGFILE}"
+    return 1
+  fi
+  log_msg "Starting FNvideo-HDMI on port ${PORT} ..."
+  FNTV_WWW="${WWW_DIR}" FNTV_VAR="${TRIM_PKGVAR}" FNTV_PORT="${PORT}" \
+    nohup /usr/bin/python3 "${DAEMON}" >> "${LOG_FILE}" 2>&1 &
+  echo $! > "${PID_FILE}"
+  sleep 1
+  if status; then
+    log_msg "Started, pid=$(cat ${PID_FILE})"
+    return 0
+  fi
+  log_msg "Start failed"
+  return 1
+}
+
+stop_process() {
+  log_msg "Stopping FNvideo-HDMI ..."
+  if [ -r "${PID_FILE}" ]; then
+    pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+    if [ -n "${pid}" ] && check_process "${pid}"; then
+      kill -TERM "${pid}" 2>/dev/null
+      count=0
+      while check_process "${pid}" && [ ${count} -lt 10 ]; do
+        sleep 1
+        count=$((count + 1))
+      done
+      check_process "${pid}" && kill -KILL "${pid}" 2>/dev/null
+    fi
+    rm -f "${PID_FILE}"
+  fi
+  # 兜底：播放器子进程不残留，fbcon 交还系统
+  pkill -f "${DAEMON}" 2>/dev/null
+  pkill -x mppvid 2>/dev/null
+  pkill -f "alsa_play.py" 2>/dev/null
+  for d in /sys/class/vtconsole/vtcon*; do
+    if grep -qi "frame buffer" "$d/name" 2>/dev/null; then
+      [ -w "$d/bind" ] && echo 1 > "$d/bind" 2>/dev/null
+    fi
+  done
+  return 0
+}
+
+case $1 in
+  start)  start_process ;;
+  stop)   stop_process ;;
+  status) if status; then exit 0; else exit 3; fi ;;
+  *)      exit 1 ;;
+esac

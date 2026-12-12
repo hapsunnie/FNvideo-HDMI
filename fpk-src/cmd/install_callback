@@ -1,0 +1,48 @@
+#!/bin/bash
+# 安装后：补权限 + 注入那 1 行 script（幂等；注入逻辑内联，不依赖 TRIM_APPDEST 拼接）
+LOG="${TRIM_TEMP_LOGFILE:-/tmp/fnvideo-hdmi-install.log}"
+note() { echo "[$(date '+%H:%M:%S')] $1" >> "$LOG"; }
+TARGET="${FNTV_INJECT_TARGET:-/usr/local/apps/@appcenter/trim.media/static/index.html}"
+PORT="8787"
+APPDEST="${TRIM_APPDEST}"
+[ -z "$APPDEST" ] && APPDEST="/vol1/@appcenter/FNvideo-HDMI"
+
+chmod 755 "${APPDEST}/server/hdmi-daemon.py" 2>/dev/null
+chmod 644 "${APPDEST}/server/alsa_play.py" 2>/dev/null
+chmod 755 "${APPDEST}/inject.sh" 2>/dev/null
+for b in "${APPDEST}"/server/bin/*; do
+  [ -f "$b" ] && [ "${b##*.}" != "c" ] && chmod 755 "$b" 2>/dev/null
+done
+
+python3 - "$TARGET" "$PORT" >>"$LOG" 2>&1 <<'PY'
+import os, sys, shutil
+target, port = sys.argv[1], sys.argv[2]
+mark = '/*fnvideo-hdmi*/'
+TPL = ('<script>%s(function(){var s=document.createElement("script");'
+       's.src="//"+location.hostname+":%s/hdmi-cast.js?v=9";'
+       'document.head.appendChild(s);})();</script>')
+snippet = TPL % (mark, port)
+if not os.path.isfile(target):
+    print('注入失败：目标不存在 %s' % target); sys.exit(0)
+with open(target, 'r', encoding='utf-8', errors='replace') as f:
+    html = f.read()
+if mark in html:
+    print('已注入，跳过（%s）' % target); sys.exit(0)
+new = html.replace('</body>', snippet + '</body>', 1) if '</body>' in html else html + snippet
+bak = target + '.fntv.bak'
+if not os.path.exists(bak):
+    shutil.copy2(target, bak); print('已备份 -> %s' % bak)
+tmp = target + '.fntv.tmp'
+with open(tmp, 'w', encoding='utf-8') as f:
+    f.write(new)
+try:
+    st = os.stat(target)
+    os.chown(tmp, st.st_uid, st.st_gid); os.chmod(tmp, st.st_mode & 0o7777)
+except Exception:
+    pass
+os.replace(tmp, target)
+print('已注入 %s（%d -> %d 字节）' % (target, len(html), len(new)))
+PY
+
+note "安装完成：仅在原生影视首页插入 1 行 script，其余文件未改动。"
+exit 0

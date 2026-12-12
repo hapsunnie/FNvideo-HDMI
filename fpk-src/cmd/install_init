@@ -1,0 +1,34 @@
+#!/bin/bash
+# 安装前检查：只探测、不改动任何系统文件
+# 装得上装不上只看两件硬条件：原生影视首页在、ffmpeg 在；其余缺失只降级性能
+
+LOG="${TRIM_TEMP_LOGFILE:-/tmp/fnvideo-hdmi-install.log}"
+fail() { echo "$1" > "$LOG"; exit 1; }
+note() { echo "$1" >> "$LOG"; }
+
+TARGET="${FNTV_INJECT_TARGET:-/usr/local/apps/@appcenter/trim.media/static/index.html}"
+[ -f "$TARGET" ] || fail "未找到系统自带的「影视」前端：${TARGET}。请先确认影视应用已安装并可正常打开。"
+note "注入目标：$TARGET"
+
+command -v ffmpeg >/dev/null 2>&1 || fail "系统缺少 ffmpeg，无法解码视频。"
+note "ffmpeg：$(command -v ffmpeg)"
+
+command -v ffprobe >/dev/null 2>&1 || note "提示：缺少 ffprobe，将无法读取片源帧率，同步补偿退化为不补偿。"
+command -v python3 >/dev/null 2>&1 || fail "系统缺少 python3，服务端无法启动。"
+note "python3：$(command -v python3)"
+
+FB=""
+for i in 0 1 2 3 4 5 6 7 8 9; do
+    if [ -e "/dev/fb$i" ]; then FB="/dev/fb$i"; break; fi
+done
+[ -n "$FB" ] || note "提示：当前没找到 /dev/fb*（电视未开机或 HDMI 未接时属正常），投屏前需要显示器就绪。"
+[ -n "$FB" ] && note "帧缓冲：$FB"
+
+MPP_LIB=/usr/trim/lib/mediasrv/lib
+if [ -e "$MPP_LIB/librockchip_mpp.so.1" ] && [ -e "$MPP_LIB/librga.so.2" ]; then
+    note "检测到 Rockchip 媒体库，将启用 MPP 硬解 + RGA 零拷贝链路。"
+else
+    note "提示：未检测到 librockchip_mpp / librga，将回退到 ffmpeg 软解直写帧缓冲。"
+fi
+
+exit 0
