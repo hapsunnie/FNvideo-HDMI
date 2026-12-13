@@ -1,7 +1,7 @@
 appname       = FNvideo-HDMI
-version       = 2.0.19
+version       = 2.0.20
 display_name  = 影视投屏到HDMI
-desc          = 给系统自带的「影视」加一个「投屏到HDMI」按钮：在网页里照常浏览、播放，点一下就把画面和声音直接送到这台 NAS 的 HDMI 输出。<br/><br/>本版不再复制前端、不再另起一套站点，只在原生影视首页 index.html 的 &lt;/body&gt; 前注入 1 行 script（并留 .fntv.bak 备份），点按钮时才向本机 8787 端口发播放请求，其余字节分毫不动。播放链路为 MPP 硬解 → RGA 转换 → DRM 直出，音频由播放器进程内的 ALSA 当主时钟；针对 60 Hz 屏上 23.976/25 fps 的排程取整误差，内置按帧率标定的 atempo 补偿（avcal.json，播放中自适应标定），并给视频喂流加 0.35 s 预延迟消除起播时画面抢先的问题。<br/><br/>卸载或升级会自动回滚那 1 行注入，不留残留；程序只读写 /vol1 下的应用目录与日志目录，不碰 /boot 与 /lib/firmware。手机端、电脑端通用。
+desc          = 给系统自带的「影视」加一个「投屏到HDMI」按钮：在网页里照常浏览、播放，点一下就把画面和声音直接送到这台 NAS 的 HDMI 输出。<br/><br/>本版不再复制前端、不再另起一套站点，只在原生影视首页 index.html 的 &lt/body> 前注入 1 行 script（并留 .fntv.bak 备份），点按钮时才向本机 8787 端口发播放请求，其余字节分毫不动。播放链路为 MPP 硬解 → RGA 转换 → DRM 直出，音频由播放器进程内的 ALSA 当主时钟；针对 60 Hz 屏上 23.976/25 fps 的排程取整误差，内置按帧率标定的 atempo 补偿（avcal.json，播放中自适应标定），并给视频喂流加 0.35 s 预延迟消除起播时画面抢先的问题。<br/><br/>卸载或升级会自动回滚那 1 行注入，不留残留；程序只读写 /vol1 下的应用目录与日志目录，不碰 /boot 与 /lib/firmware。手机端、电脑端通用。
 source        = thirdparty
 website       = https://github.com/hapsunnie/FNvideo-HDMI
 platform      = arm

@@ -1,4 +1,4 @@
-# FNvideo-HDMI 2.0.2 · 影视投屏到 HDMI
+# FNvideo-HDMI 2.0.20 · 影视投屏到 HDMI
 
 给系统自带的「影视」加一个「投屏到 HDMI」按钮。**不复制前端、不另起站点**，只在
 `/usr/local/apps/@appcenter/trim.media/static/index.html` 的 `</body>` 前注入 1 行
